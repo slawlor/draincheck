@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 
+from .cancel import cancellation_hint
 from .detect import Series
 
 
@@ -30,14 +31,18 @@ def series_to_dict(s: Series) -> dict:
         "monthly_equivalent_cents": s.monthly_equivalent_cents,
         "next_expected": s.next_expected.isoformat(),
         "flags": s.flags,
+        "cancellation_hint": cancellation_hint(s.merchant),
     }
 
 
-def to_json(series: list[Series], summary: dict) -> str:
-    return json.dumps(
-        {"summary": summary, "series": [series_to_dict(s) for s in series]},
-        indent=2,
-    )
+def to_json(series: list[Series], summary: dict, diff: dict | None = None) -> str:
+    payload: dict = {
+        "summary": summary,
+        "series": [series_to_dict(s) for s in series],
+    }
+    if diff is not None:
+        payload["changes_since_last_run"] = diff
+    return json.dumps(payload, indent=2)
 
 
 def _table(rows: list[list[str]], headers: list[str]) -> str:
@@ -54,7 +59,8 @@ def _table(rows: list[list[str]], headers: list[str]) -> str:
     return "\n".join(lines)
 
 
-def to_text(series: list[Series], summary: dict) -> str:
+def to_text(series: list[Series], summary: dict,
+            diff_text: str = "") -> str:
     active = [s for s in series if s.status != "ended"]
     ended = [s for s in series if s.status == "ended"]
     out: list[str] = []
@@ -111,6 +117,20 @@ def to_text(series: list[Series], summary: dict) -> str:
             )
         out.append("")
 
+    hints = [
+        (s.merchant, cancellation_hint(s.merchant))
+        for s in active if s.kind == "subscription"
+    ]
+    hints = [(m, h) for m, h in hints if h]
+    if hints:
+        out.append("If you want out:")
+        out.extend(f"  • {m}: {h}" for m, h in hints)
+        out.append("")
+
+    if diff_text:
+        out.append(diff_text.rstrip())
+        out.append("")
+
     if not series:
         out.append("No recurring charges detected. A longer export "
                    "(6–12 months) gives the detector more to work with.")
@@ -123,7 +143,9 @@ def to_html(series: list[Series], summary: dict) -> str:
     ended = [s for s in series if s.status == "ended"]
 
     def row(s: Series) -> str:
-        flags = "<br>".join(html.escape(f) for f in s.flags)
+        hint = cancellation_hint(s.merchant)
+        flag_lines = list(s.flags) + ([f"Cancel: {hint}"] if hint else [])
+        flags = "<br>".join(html.escape(f) for f in flag_lines)
         return (
             "<tr>"
             f"<td><strong>{html.escape(s.merchant)}</strong>"
