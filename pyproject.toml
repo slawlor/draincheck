@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "draincheck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find the subscriptions quietly draining your bank account — from a CSV export, entirely on your machine. No bank login."
 readme = "README.md"
 license = { text = "MIT" }
