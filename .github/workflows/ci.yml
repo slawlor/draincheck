@@ -18,5 +18,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run tests
         run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Doctests
+        run: PYTHONPATH=src python -m doctest src/draincheck/parse.py
       - name: Smoke-test the CLI on the sample
-        run: PYTHONPATH=src python -m draincheck examples/sample.csv
+        run: |
+          PYTHONPATH=src python -m draincheck examples/sample.csv \
+            --state /tmp/state.json --ics /tmp/renewals.ics \
+            --json /tmp/report.json --html /tmp/report.html
+          PYTHONPATH=src python -m draincheck examples/sample.csv \
+            --state /tmp/state.json
